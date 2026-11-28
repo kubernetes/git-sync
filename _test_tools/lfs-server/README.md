@@ -2,10 +2,10 @@
 
 DO NOT USE THIS FOR ANYTHING BUT TESTING!!!
 
-This wraps https://github.com/git-lfs/lfs-test-server in an empty (`scratch`)
-image.  The server is not downloaded at image-build time: the version is pinned
-(and checksummed) in `tools/go.mod` / `tools/go.sum`, and `make test-tools`
-compiles it into `lfs-test-server` here before `docker build`.
+This wraps https://github.com/git-lfs/lfs-test-server in an Alpine-based image,
+like the other test tools.  The server is not downloaded at image-build time:
+the version is pinned (and checksummed) in `tools/go.mod` / `tools/go.sum`, and
+`make test-tools` compiles it into `lfs-test-server` here before `docker build`.
 
 It runs in "public" mode, so there are no users or passwords.
 
