@@ -139,7 +139,7 @@ type repoSync struct {
 	ref            string         // the ref to sync
 	depth          int            // for shallow sync
 	filter         string         // for partial clone
-	gitLFS         bool           // whether to fetch git-lfs objects
+	enableLFS      bool           // whether to fetch git-lfs objects
 	submodules     submodulesMode // how to handle submodules
 	gc             gcMode         // garbage collection
 	link           absPath        // absolute path to the symlink to publish
@@ -197,9 +197,9 @@ func main() {
 	flFilter := pflag.String("filter",
 		envString("", "GITSYNC_FILTER"),
 		"use partial clone with the specified filter (e.g. 'blob:none', 'tree:0')")
-	flGitLFS := pflag.Bool("git-lfs",
-		envBool(false, "GITSYNC_GIT_LFS"),
-		"enable git-lfs, so that LFS-tracked files are fetched when checked out (requires git-lfs to be installed)")
+	flEnableLFS := pflag.Bool("enable-lfs",
+		envBool(false, "GITSYNC_ENABLE_LFS"),
+		"enable git-lfs, so that LFS-tracked files are fetched when checked out")
 	flSubmodules := pflag.String("submodules",
 		envString("recursive", "GITSYNC_SUBMODULES", "GIT_SYNC_SUBMODULES"),
 		"git submodule behavior: one of 'recursive', 'shallow', or 'off'")
@@ -787,7 +787,7 @@ func main() {
 		ref:          *flRef,
 		depth:        *flDepth,
 		filter:       *flFilter,
-		gitLFS:       *flGitLFS,
+		enableLFS:    *flEnableLFS,
 		submodules:   submodulesMode(*flSubmodules),
 		gc:           gcMode(*flGitGC),
 		link:         absLink,
@@ -830,7 +830,7 @@ func main() {
 
 	// If requested, enable the git-lfs filters in our private gitconfig, so
 	// that LFS-tracked files are downloaded whenever git checks them out.
-	if *flGitLFS {
+	if *flEnableLFS {
 		if err := git.SetupGitLFS(ctx); err != nil {
 			log.Error(err, "can't set up git-lfs")
 			os.Exit(1)
@@ -1442,7 +1442,7 @@ func (git *repoSync) initRepo(ctx context.Context) error {
 		}
 	}
 
-	if git.gitLFS {
+	if git.enableLFS {
 		// Each worktree gets its own LFS object store (see
 		// setupWorktreeLFS), which is configured per-worktree.
 		if _, _, err := git.Run(ctx, git.root, "config", "extensions.worktreeConfig", "true"); err != nil {
@@ -1850,7 +1850,7 @@ func (git *repoSync) configureWorktree(ctx context.Context, worktree worktree, p
 
 	// This must happen before the checkout below, which is what downloads the
 	// LFS objects.
-	if git.gitLFS {
+	if git.enableLFS {
 		if err := git.setupWorktreeLFS(ctx, worktree, previous); err != nil {
 			return err
 		}
@@ -2791,6 +2791,23 @@ OPTIONS
             single commit.  Setting this to 0 will sync the full history of the
             repo.
 
+    --enable-lfs, $GITSYNC_ENABLE_LFS
+            Enable git-lfs, so that LFS-tracked files are downloaded when git
+            checks them out (including in submodules) instead of being left as
+            pointer files.  The git-lfs binary is included in the official
+            container image; git-sync exits at startup if it cannot run
+            git-lfs.  The LFS endpoint is discovered by git-lfs in the usual
+            way (e.g. from the repo URL or from a .lfsconfig file in the repo).
+            If an LFS object cannot be fetched, the sync fails and the
+            previously published revision is kept.  Credentials supplied via
+            --username/--password or --credential are passed to git, so they
+            also apply to an LFS endpoint on the same host as the repo.  Each
+            worktree has its own LFS object store, which is removed along with
+            the worktree (see --stale-worktree-timeout), so LFS objects do not
+            accumulate.  Objects that did not change since the previous
+            revision are not downloaded again.  If not specified, this defaults
+            to false.
+
     --error-file <string>, $GITSYNC_ERROR_FILE
             The path to an optional file into which errors will be written.
             This may be an absolute path or a relative path, in which case it
@@ -2879,23 +2896,6 @@ OPTIONS
               This mode can be slow and may require a longer --sync-timeout value.
             - off: Disable explicit git garbage collection, which may be a good
               fit when also using --one-time.
-
-    --git-lfs, $GITSYNC_GIT_LFS
-            Enable git-lfs, so that LFS-tracked files are downloaded when git
-            checks them out (including in submodules) instead of being left as
-            pointer files.  This requires the git-lfs binary to be available
-            (it is included in the official container image); git-sync exits
-            at startup if it cannot run git-lfs.  The LFS endpoint is
-            discovered by git-lfs in the usual way (e.g. from the repo URL or
-            from a .lfsconfig file in the repo).  If an LFS object cannot be
-            fetched, the sync fails and the previously published revision is
-            kept.  Credentials supplied via --username/--password or
-            --credential are passed to git, so they also apply to an LFS
-            endpoint on the same host as the repo.  Each worktree has its own
-            LFS object store, which is removed along with the worktree (see
-            --stale-worktree-timeout), so LFS objects do not accumulate.
-            Objects that did not change since the previous revision are not
-            downloaded again.  If not specified, this defaults to false.
 
     --github-base-url <string>, $GITSYNC_GITHUB_BASE_URL
             The GitHub base URL to use in GitHub requests when GitHub app

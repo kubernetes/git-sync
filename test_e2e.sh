@@ -4058,8 +4058,8 @@ function e2e::init_max_failures_exceeded() {
 # Test git-lfs
 ##############################################
 
-# Without --git-lfs, LFS-tracked files are left as pointer files.  This also
-# shows that the other tests really depend on --git-lfs doing something.
+# Without --enable-lfs, LFS-tracked files are left as pointer files.  This also
+# shows that the other tests really depend on --enable-lfs doing something.
 function e2e::git_lfs_disabled() {
     lfs_server_start
     lfs_commit "${FUNCNAME[0]}"
@@ -4079,7 +4079,7 @@ function e2e::git_lfs() {
 
     GIT_SYNC \
         --one-time \
-        --git-lfs \
+        --enable-lfs \
         --repo="file://$REPO" \
         --root="$ROOT" \
         --link="link"
@@ -4096,7 +4096,7 @@ function e2e::git_lfs_depth() {
 
     GIT_SYNC \
         --one-time \
-        --git-lfs \
+        --enable-lfs \
         --depth=1 \
         --repo="file://$REPO" \
         --root="$ROOT" \
@@ -4111,7 +4111,7 @@ function e2e::git_lfs_updates() {
 
     GIT_SYNC \
         --period=100ms \
-        --git-lfs \
+        --enable-lfs \
         --repo="file://$REPO" \
         --root="$ROOT" \
         --link="link" \
@@ -4134,7 +4134,7 @@ function e2e::git_lfs_missing_object() {
     assert_fail \
         GIT_SYNC \
             --one-time \
-            --git-lfs \
+            --enable-lfs \
             --repo="file://$REPO" \
             --root="$ROOT" \
             --link="link"
@@ -4153,7 +4153,7 @@ function e2e::git_lfs_cleanup() {
 
     GIT_SYNC \
         --period=100ms \
-        --git-lfs \
+        --enable-lfs \
         --stale-worktree-timeout="3s" \
         --repo="file://$REPO" \
         --root="$ROOT" \
@@ -4194,7 +4194,7 @@ function e2e::git_lfs_unchanged_objects_are_shared() {
 
     GIT_SYNC \
         --period=100ms \
-        --git-lfs \
+        --enable-lfs \
         --stale-worktree-timeout="60s" \
         --repo="file://$REPO" \
         --root="$ROOT" \
@@ -4222,7 +4222,7 @@ function e2e::git_lfs_restart() {
     for i in 1 2; do
         GIT_SYNC \
             --one-time \
-            --git-lfs \
+            --enable-lfs \
             --repo="file://$REPO" \
             --root="$ROOT" \
             --link="link"
