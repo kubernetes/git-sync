@@ -273,6 +273,23 @@ OPTIONS
             single commit.  Setting this to 0 will sync the full history of the
             repo.
 
+    --enable-lfs, $GITSYNC_ENABLE_LFS
+            Enable git-lfs, so that LFS-tracked files are downloaded when git
+            checks them out (including in submodules) instead of being left as
+            pointer files.  The git-lfs binary is included in the official
+            container image; git-sync exits at startup if it cannot run
+            git-lfs.  The LFS endpoint is discovered by git-lfs in the usual
+            way (e.g. from the repo URL or from a .lfsconfig file in the repo).
+            If an LFS object cannot be fetched, the sync fails and the
+            previously published revision is kept.  Credentials supplied via
+            --username/--password or --credential are passed to git, so they
+            also apply to an LFS endpoint on the same host as the repo.  Each
+            worktree has its own LFS object store, which is removed along with
+            the worktree (see --stale-worktree-timeout), so LFS objects do not
+            accumulate.  Objects that did not change since the previous
+            revision are not downloaded again.  If not specified, this defaults
+            to false.
+
     --error-file <string>, $GITSYNC_ERROR_FILE
             The path to an optional file into which errors will be written.
             This may be an absolute path or a relative path, in which case it
