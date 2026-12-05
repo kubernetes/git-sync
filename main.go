@@ -422,11 +422,12 @@ func main() {
 	// Parse and verify flags.  Errors here are fatal.
 	//
 
-	// These three take a default from env vars that can hold a token.
+	// These flags take a default from env vars that can hold a secret.
 	// pflag prints that default in --help and on a parse error.
 	hideEnvDefault(pflag.CommandLine, "repo", "GITSYNC_REPO", "GIT_SYNC_REPO")
 	hideEnvDefault(pflag.CommandLine, "credential", "GITSYNC_CREDENTIAL")
 	hideEnvDefault(pflag.CommandLine, "askpass-url", "GITSYNC_ASKPASS_URL", "GIT_SYNC_ASKPASS_URL", "GIT_ASKPASS_URL")
+	hideEnvDefault(pflag.CommandLine, "webhook-url", "GITSYNC_WEBHOOK_URL", "GIT_SYNC_WEBHOOK_URL")
 
 	pflag.Parse()
 
@@ -1253,6 +1254,10 @@ func logSafeFlags(v int) []string {
 
 		// Handle --password
 		if arg == "password" {
+			val = redactedString
+		}
+		// Handle --webhook-url; the URL may embed a bearer secret.
+		if arg == "webhook-url" {
 			val = redactedString
 		}
 		// Handle password embedded in --repo
