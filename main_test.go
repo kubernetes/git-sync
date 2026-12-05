@@ -32,19 +32,23 @@ import (
 func TestHideEnvDefault(t *testing.T) {
 	secret := "https://user:REPOPAT_xyz789@github.com/o/r.git"
 	cred := `[{"username":"bot","password":"SENTINEL_PAT"}]`
+	webhook := "https://hooks.slack.com/services/T000/B000/SECRET_WEBHOOK"
 	t.Setenv("GITSYNC_REPO", secret)
 	t.Setenv("GITSYNC_CREDENTIAL", cred)
+	t.Setenv("GITSYNC_WEBHOOK_URL", webhook)
 	t.Setenv("GIT_ASKPASS_URL", "")
 
 	fs := pflag.NewFlagSet("git-sync", pflag.ContinueOnError)
 	fs.String("repo", secret, "the git repository to sync")
 	fs.String("credential", cred, "credentials")
 	fs.String("askpass-url", "", "askpass")
+	fs.String("webhook-url", webhook, "webhook")
 	fs.String("ref", "HEAD", "the git revision")
 
 	hideEnvDefault(fs, "repo", "GITSYNC_REPO", "GIT_SYNC_REPO")
 	hideEnvDefault(fs, "credential", "GITSYNC_CREDENTIAL")
 	hideEnvDefault(fs, "askpass-url", "GITSYNC_ASKPASS_URL", "GIT_SYNC_ASKPASS_URL", "GIT_ASKPASS_URL")
+	hideEnvDefault(fs, "webhook-url", "GITSYNC_WEBHOOK_URL", "GIT_SYNC_WEBHOOK_URL")
 	hideEnvDefault(fs, "missing", "GITSYNC_REPO")
 
 	if got := fs.Lookup("repo").DefValue; got != "<set from environment>" {
@@ -52,6 +56,9 @@ func TestHideEnvDefault(t *testing.T) {
 	}
 	if got := fs.Lookup("credential").DefValue; got != "<set from environment>" {
 		t.Fatalf("credential DefValue = %q", got)
+	}
+	if got := fs.Lookup("webhook-url").DefValue; got != "<set from environment>" {
+		t.Fatalf("webhook-url DefValue = %q", got)
 	}
 	if got := fs.Lookup("askpass-url").DefValue; got != "" {
 		t.Fatalf("empty askpass env was treated as set: %q", got)
@@ -72,7 +79,7 @@ func TestHideEnvDefault(t *testing.T) {
 	}
 
 	usage := fs.FlagUsages()
-	if strings.Contains(usage, "REPOPAT") || strings.Contains(usage, "SENTINEL_PAT") {
+	if strings.Contains(usage, "REPOPAT") || strings.Contains(usage, "SENTINEL_PAT") || strings.Contains(usage, "SECRET_WEBHOOK") {
 		t.Fatalf("usage leaked a secret:\n%s", usage)
 	}
 	if !strings.Contains(usage, "<set from environment>") {
@@ -86,6 +93,23 @@ func TestHideEnvDefault(t *testing.T) {
 	hideEnvDefault(bare, "credential", "GITSYNC_CREDENTIAL_UNSET")
 	if got := bare.Lookup("credential").DefValue; got != "[]" {
 		t.Fatalf("unset credential DefValue = %q", got)
+	}
+}
+
+func TestLogSafeFlagsRedactsWebhookURL(t *testing.T) {
+	old := pflag.CommandLine
+	t.Cleanup(func() { pflag.CommandLine = old })
+
+	fs := pflag.NewFlagSet("git-sync", pflag.ContinueOnError)
+	pflag.CommandLine = fs
+	fs.String("webhook-url", "", "webhook")
+	if err := fs.Set("webhook-url", "https://hooks.slack.com/services/T000/B000/SECRET_WEBHOOK"); err != nil {
+		t.Fatal(err)
+	}
+
+	got := logSafeFlags(0)
+	if len(got) != 1 || got[0] != "--webhook-url=REDACTED" {
+		t.Fatalf("logSafeFlags() = %q, want [--webhook-url=REDACTED]", got)
 	}
 }
 
