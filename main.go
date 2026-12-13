@@ -1255,6 +1255,10 @@ func logSafeFlags(v int) []string {
 		if arg == "password" {
 			val = redactedString
 		}
+		// Handle --askpass-url, which can carry credentials in the path or query
+		if arg == "askpass-url" {
+			val = redactedString
+		}
 		// Handle password embedded in --repo
 		if arg == "repo" {
 			val = redactURL(val)

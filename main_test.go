@@ -357,6 +357,42 @@ func TestParseGitConfigList(t *testing.T) {
 	}
 }
 
+func TestLogSafeFlagsRedactsAskPassURL(t *testing.T) {
+	cases := []struct {
+		name    string
+		def     string
+		args    []string
+		verbose int
+	}{{
+		name: "changed flag",
+		args: []string{"--askpass-url=https://vault.example.test/api/creds?token=TOKEN"},
+	}, {
+		name:    "unchanged value from environment",
+		def:     "https://vault.example.test/api/creds?token=TOKEN",
+		verbose: 4,
+	}}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := pflag.NewFlagSet("git-sync", pflag.ContinueOnError)
+			fs.String("askpass-url", tc.def, "askpass endpoint")
+
+			if err := fs.Parse(tc.args); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			orig := pflag.CommandLine
+			pflag.CommandLine = fs
+			defer func() { pflag.CommandLine = orig }()
+
+			expect := []string{"--askpass-url=" + redactedString}
+			if got := logSafeFlags(tc.verbose); !reflect.DeepEqual(got, expect) {
+				t.Errorf("bad result:\n\texpected: %#v\n\t     got: %#v", expect, got)
+			}
+		})
+	}
+}
+
 func TestDirIsEmpty(t *testing.T) {
 	root := absPath(t.TempDir())
 
