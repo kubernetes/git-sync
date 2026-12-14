@@ -170,6 +170,63 @@ func TestWorktreeHash(t *testing.T) {
 	}
 }
 
+func TestCurrentWorktreeOnlyReturnsManagedPath(t *testing.T) {
+	root := absPath(t.TempDir())
+	link := root.Join("published")
+	git := &repoSync{root: root, link: link}
+
+	tests := []struct {
+		name   string
+		target string
+		want   worktree
+	}{
+		{
+			name:   "managed relative target",
+			target: filepath.Join(".worktrees", "abc123"),
+			want:   git.worktreeFor("abc123"),
+		},
+		{
+			name:   "managed absolute target",
+			target: git.worktreeFor("abc123").Path().String(),
+			want:   git.worktreeFor("abc123"),
+		},
+		{
+			name:   "relative escape",
+			target: filepath.Join("..", "victim"),
+			want:   "",
+		},
+		{
+			name:   "absolute external target",
+			target: filepath.Join(t.TempDir(), "victim"),
+			want:   "",
+		},
+		{
+			name:   "nested path under worktrees",
+			target: filepath.Join(".worktrees", "nested", "abc123"),
+			want:   "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := os.Remove(link.String()); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(tt.target, link.String()); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := git.currentWorktree()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("currentWorktree() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestManualHasNoTabs(t *testing.T) {
 	if strings.Contains(manual, "\t") {
 		t.Fatal("the manual text contains a tab")

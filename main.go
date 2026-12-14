@@ -1862,11 +1862,30 @@ func (git *repoSync) currentWorktree() (worktree, error) {
 	if target == "" {
 		return "", nil
 	}
+	var candidate worktree
 	if filepath.IsAbs(target) {
-		return worktree(target), nil
+		candidate = worktree(target)
+	} else {
+		linkDir, _ := git.link.Split()
+		candidate = worktree(linkDir.Join(target))
 	}
-	linkDir, _ := git.link.Split()
-	return worktree(linkDir.Join(target)), nil
+
+	// Only paths created under root/.worktrees are owned by git-sync.  The
+	// published link can be writable by a different UID when --group-write is
+	// enabled, so never treat an arbitrary replacement target as a worktree to
+	// touch or remove.
+	candidatePath, err := candidate.Path().Canonical()
+	if err != nil {
+		return "", err
+	}
+	managedPath, err := git.worktreeFor(candidate.Hash()).Path().Canonical()
+	if err != nil {
+		return "", err
+	}
+	if candidatePath != managedPath {
+		return "", nil
+	}
+	return worktree(candidatePath), nil
 }
 
 // SyncRepo syncs the repository to the desired ref, publishes it via the link,
