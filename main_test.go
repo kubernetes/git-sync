@@ -17,6 +17,9 @@ limitations under the License.
 package main
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,6 +30,8 @@ import (
 	"github.com/go-logr/logr/funcr"
 	"github.com/spf13/pflag"
 	"go.uber.org/goleak"
+
+	"k8s.io/git-sync/pkg/logging"
 )
 
 func TestHideEnvDefault(t *testing.T) {
@@ -352,6 +357,82 @@ func TestParseGitConfigList(t *testing.T) {
 			kvs := parseGitConfigList(tc.input)
 			if !reflect.DeepEqual(kvs, tc.expect) {
 				t.Errorf("bad result:\n\texpected: %#v\n\t     got: %#v", tc.expect, kvs)
+			}
+		})
+	}
+}
+
+func TestLogSafeFlagsRedactsAskPassURL(t *testing.T) {
+	cases := []struct {
+		name    string
+		def     string
+		args    []string
+		verbose int
+	}{{
+		name: "changed flag",
+		args: []string{"--askpass-url=https://vault.example.test/api/creds?token=TOKEN"},
+	}, {
+		name:    "unchanged value from environment",
+		def:     "https://vault.example.test/api/creds?token=TOKEN",
+		verbose: 4,
+	}}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := pflag.NewFlagSet("git-sync", pflag.ContinueOnError)
+			fs.String("askpass-url", tc.def, "askpass endpoint")
+
+			if err := fs.Parse(tc.args); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			orig := pflag.CommandLine
+			pflag.CommandLine = fs
+			defer func() { pflag.CommandLine = orig }()
+
+			expect := []string{"--askpass-url=" + redactedString}
+			if got := logSafeFlags(tc.verbose); !reflect.DeepEqual(got, expect) {
+				t.Errorf("bad result:\n\texpected: %#v\n\t     got: %#v", expect, got)
+			}
+		})
+	}
+}
+
+func TestCallAskPassURLDoesNotLeakURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	unreachableURL := srv.URL + "/creds?token=TOKEN"
+	srv.Close()
+
+	cases := []struct {
+		name            string
+		authURL         string
+		wantErrContains string
+	}{{
+		name:            "endpoint unreachable",
+		authURL:         unreachableURL,
+		wantErrContains: "can't access auth URL",
+	}, {
+		name:            "malformed URL",
+		authURL:         "http://example.test/%zz?token=TOKEN",
+		wantErrContains: "can't create auth request",
+	}}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			git := &repoSync{
+				authURL: tc.authURL,
+				log:     logging.New(t.TempDir(), "", 0),
+			}
+
+			err := git.CallAskPassURL(context.Background())
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), tc.wantErrContains) {
+				t.Errorf("error = %q, want it to contain %q", err, tc.wantErrContains)
+			}
+			if strings.Contains(err.Error(), "TOKEN") {
+				t.Errorf("error leaks the askpass URL: %v", err)
 			}
 		})
 	}

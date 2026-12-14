@@ -1255,6 +1255,10 @@ func logSafeFlags(v int) []string {
 		if arg == "password" {
 			val = redactedString
 		}
+		// Handle --askpass-url, which can carry credentials in the path or query
+		if arg == "askpass-url" {
+			val = redactedString
+		}
 		// Handle password embedded in --repo
 		if arg == "repo" {
 			val = redactURL(val)
@@ -2136,6 +2140,16 @@ func (git *repoSync) SetupCookieFile(ctx context.Context) error {
 	return nil
 }
 
+// stripURLError removes the URL from a url.Error, because the askpass URL can
+// carry credentials in its path or query string. The underlying cause is kept.
+func stripURLError(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.Err
+	}
+	return err
+}
+
 // CallAskPassURL consults the specified URL looking for git credentials in the
 // response.
 //
@@ -2155,11 +2169,11 @@ func (git *repoSync) CallAskPassURL(ctx context.Context) error {
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, git.authURL, nil)
 	if err != nil {
-		return fmt.Errorf("can't create auth request: %w", err)
+		return fmt.Errorf("can't create auth request: %w", stripURLError(err))
 	}
 	resp, err := netClient.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("can't access auth URL: %w", err)
+		return fmt.Errorf("can't access auth URL: %w", stripURLError(err))
 	}
 	defer func() {
 		_ = resp.Body.Close()
