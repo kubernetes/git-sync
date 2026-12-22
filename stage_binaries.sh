@@ -254,6 +254,9 @@ function stage_file_and_deps() {
         # https://github.com/bazelbuild/rules_docker/commit/f5432b813e0a11491cf2bf83ff1a923706b36420
         mkdir -p "${staging}/var/lib/dpkg/status.d/"
         dpkg -s "${package}" > "${staging}/var/lib/dpkg/status.d/${package}"
+
+        mkdir -p "${staging}/var/lib/dpkg/info/"
+        dpkg -L "${package}" > "${staging}/var/lib/dpkg/info/${package}.list"
     done
 }
 
