@@ -255,8 +255,9 @@ function stage_file_and_deps() {
         mkdir -p "${staging}/var/lib/dpkg/status.d/"
         dpkg -s "${package}" > "${staging}/var/lib/dpkg/status.d/${package}"
 
-        mkdir -p "${staging}/var/lib/dpkg/info/"
-        dpkg -L "${package}" > "${staging}/var/lib/dpkg/info/${package}.list"
+        if [[ -f "/var/lib/dpkg/info/${package}.md5sums" ]]; then
+            cp "/var/lib/dpkg/info/${package}.md5sums" "${staging}/var/lib/dpkg/status.d/${package}.md5sums"
+        fi
     done
 }
 
