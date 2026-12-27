@@ -430,6 +430,11 @@ func main() {
 
 	pflag.Parse()
 
+	if err := parseCredentialFlag(pflag.CommandLine); err != nil {
+		usage(os.Stderr, err.Error())
+		os.Exit(2)
+	}
+
 	// Was --init-max-failures explicitly set (CLI or env)?  envInt applies
 	// the env value as the pflag default, so pflag.Changed alone misses it.
 	_, initMaxFailuresEnv := os.LookupEnv("GITSYNC_INIT_MAX_FAILURES")

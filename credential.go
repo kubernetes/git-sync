@@ -39,9 +39,12 @@ func (c credential) String() string {
 	return string(jb)
 }
 
-// credentialSliceValue is for flags.
+// credentialSliceValue is for flags.  Values are kept as raw strings so that
+// pflag never has a chance to echo a malformed credential (and its password)
+// in a parse error.  They are decoded after flag parsing.
 type credentialSliceValue struct {
 	value   []credential
+	raw     []string
 	changed bool
 }
 
@@ -51,9 +54,24 @@ var _ pflag.SliceValue = &credentialSliceValue{}
 // pflagCredentialSlice is like pflag.StringSlice().
 func pflagCredentialSlice(name, def, usage string) *[]credential {
 	p := &credentialSliceValue{}
-	_ = p.Set(def)
+	if strings.TrimSpace(def) != "" {
+		_ = p.Set(def)
+	}
 	pflag.Var(p, name, usage)
 	return &p.value
+}
+
+// parseCredentialFlag decodes the raw --credential values after flag parsing.
+func parseCredentialFlag(fs *pflag.FlagSet) error {
+	f := fs.Lookup("credential")
+	if f == nil {
+		return nil
+	}
+	cs, ok := f.Value.(*credentialSliceValue)
+	if !ok {
+		return nil
+	}
+	return cs.parse()
 }
 
 // unmarshal is like json.Unmarshal, but fails on unknown fields.
@@ -101,18 +119,25 @@ func (cs credentialSliceValue) decode(val string) ([]credential, error) {
 }
 
 func (cs *credentialSliceValue) Set(val string) error {
-	v, err := cs.decode(val)
-	if err != nil {
-		return err
-	}
-
 	if !cs.changed {
-		cs.value = v
+		cs.raw = []string{val}
 	} else {
-		cs.value = append(cs.value, v...)
+		cs.raw = append(cs.raw, val)
 	}
 	cs.changed = true
+	return nil
+}
 
+func (cs *credentialSliceValue) parse() error {
+	creds := []credential{}
+	for i, raw := range cs.raw {
+		v, err := cs.decode(raw)
+		if err != nil {
+			return fmt.Errorf("credential %d: invalid JSON: %w", i, err)
+		}
+		creds = append(creds, v...)
+	}
+	cs.value = creds
 	return nil
 }
 
